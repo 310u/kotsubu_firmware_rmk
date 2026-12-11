@@ -40,6 +40,9 @@ fn main() {
     // here, we ensure the build script is only re-run when
     // `memory.x` is changed.
     println!("cargo:rerun-if-changed=memory.x");
+    println!("cargo:rerun-if-changed=keyboard.toml");
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=src/unified_policy.rs");
 
     // Specify linker arguments.
 
@@ -143,10 +146,10 @@ fn generate_vial_config() {
             file.read_to_string(&mut content)
                 .expect("Cannot read vial.json");
         }
-        Err(e) => println!("Cannot find vial.json {:?}: {}", p, e),
+        Err(_) => panic!("vial.json is required but could not be opened"),
     };
 
-    let vial_cfg = json::stringify(json::parse(&content).unwrap());
+    let vial_cfg = json::stringify(json::parse(&content).expect("vial.json is not valid JSON"));
     let mut keyboard_def_compressed: Vec<u8> = Vec::new();
     XzEncoder::new(vial_cfg.as_bytes(), 6)
         .read_to_end(&mut keyboard_def_compressed)

@@ -6,8 +6,8 @@ use rmk::types::modifier::ModifierCombination;
 use rmk::types::morse::{MorseMode, MorseProfile};
 use rmk::{a, k, kbctrl, layer, ltp, mo, mtp, shifted, user};
 
-pub const ROW: usize = 4;
-pub const COL: usize = 10;
+pub const ROW: usize = crate::board_config::MATRIX_ROWS;
+pub const COL: usize = crate::board_config::MATRIX_COLS;
 pub const NUM_LAYER: usize = 4;
 
 const BASE: u8 = 0;

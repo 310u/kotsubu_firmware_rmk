@@ -273,7 +273,13 @@ pub async fn rgb_widget_task(mut led: RgbLed<'static>) {
                 }
                 RgbEvent::BatChange(bat) => {
                     if let Some(percentage) = get_bat_percentage(bat) {
-                        let critical = unified_policy::is_battery_critical(percentage);
+                        let critical = if bat_critical {
+                            // Stay critical until the level recovers a few points,
+                            // so the LED does not flap around the enter threshold.
+                            percentage < unified_policy::BATTERY_CRITICAL_CLEAR_PERCENT
+                        } else {
+                            unified_policy::is_battery_critical(percentage)
+                        };
                         if critical && !bat_critical {
                             show_temp_color(
                                 &mut temp_color_until,
@@ -284,12 +290,6 @@ pub async fn rgb_widget_task(mut led: RgbLed<'static>) {
                             next_blink_time = Instant::now();
                         } else if !critical && bat_critical {
                             bat_critical = false;
-                        } else if critical {
-                            show_temp_color(
-                                &mut temp_color_until,
-                                Duration::from_millis(unified_policy::LED_LOW_BATTERY_DISPLAY_MS),
-                                unified_policy::LED_RED,
-                            );
                         }
                     }
                 }

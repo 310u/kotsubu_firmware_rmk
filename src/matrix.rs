@@ -9,14 +9,14 @@ use embassy_time::{Duration, Instant, Timer};
 use rmk::core_traits::Runnable;
 use rmk::debounce::default_debouncer::DefaultDebouncer;
 use rmk::debounce::{DebounceState, DebouncerTrait};
-use rmk::embassy_futures::select::{Either5, select4, select5};
+use rmk::embassy_futures::select::{Either5, select5};
 use rmk::event::{KeyboardEvent, publish_event_async};
 use rmk::matrix::KeyState;
 
 use crate::power;
 
-const ROW_COUNT: usize = 4;
-const COL_COUNT: usize = 10;
+const ROW_COUNT: usize = crate::keymap::ROW;
+const COL_COUNT: usize = crate::keymap::COL;
 const SHIFT_COL_COUNT: usize = 8;
 const DIRECT_COL_COUNT: usize = COL_COUNT - SHIFT_COL_COUNT;
 const ALL_DIRECT_COLS_MASK: u8 = (1u8 << DIRECT_COL_COUNT) - 1;
@@ -187,20 +187,25 @@ impl KotsubuMatrix {
             }
             None => {
                 let [row0, row1, row2, row3] = &mut self.rows;
-                let _ = select4(
+                match select5(
                     row0.wait_for_high(),
                     row1.wait_for_high(),
                     row2.wait_for_high(),
                     row3.wait_for_high(),
+                    Timer::after_secs(60),
                 )
-                .await;
-                WaitForKeyResult::KeyPressed
+                .await
+                {
+                    Either5::Fifth(_) => WaitForKeyResult::DeepSleepDeadlineReached,
+                    _ => WaitForKeyResult::KeyPressed,
+                }
             }
         };
 
         self.clear_columns().await;
         if matches!(result, WaitForKeyResult::KeyPressed) {
             self.stay_awake_until = Some(Instant::now() + Duration::from_millis(30));
+            power::note_activity();
         }
         result
     }

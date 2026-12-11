@@ -69,10 +69,16 @@ async fn battery_manager(mut batt_enable: Output<'static>, mut saadc: Saadc<'sta
     loop {
         batt_enable.set_low();
         Timer::after_micros(50).await;
-        saadc.sample(&mut sample_buf).await;
+        let mut sum: i32 = 0;
+        for _ in 0..4 {
+            saadc.sample(&mut sample_buf).await;
+            sum += sample_buf[0] as i32;
+        }
         batt_enable.set_high();
-
-        let percent = battery_percent_from_adc(sample_buf[0] as u16);
+        // Average of 4 samples: single SAADC reads are noisy enough to make
+        // the reported percent (and the critical-LED decision) jitter.
+        let avg = (sum / 4) as i16;
+        let percent = battery_percent_from_adc(avg.max(0) as u16);
         publish_event(BatteryStatusEvent(BatteryStatus::Available {
             charge_state: ChargeState::Unknown,
             level: Some(percent),
@@ -136,14 +142,29 @@ fn battery_percent_from_adc(val: u16) -> u8 {
     //            = val * 5436600 / 2088960
     //            ~= val * 2603 / 1000
     let v_bat_mv = val * 2603 / 1000;
-
-    if v_bat_mv >= 4200 {
-        100
-    } else if v_bat_mv <= 3000 {
-        0
-    } else {
-        ((v_bat_mv - 3000) * 100 / 1200) as u8
+    // Piecewise-linear approximation of a LiPo discharge curve under light
+    // load: the linear map over-reports in the 3.6-3.9V working range.
+    const CURVE: [(u32, u32); 8] = [
+        (3300, 0),
+        (3600, 10),
+        (3700, 25),
+        (3800, 50),
+        (3900, 70),
+        (4000, 85),
+        (4100, 95),
+        (4200, 100),
+    ];
+    if v_bat_mv <= CURVE[0].0 {
+        return 0;
     }
+    for w in CURVE.windows(2) {
+        let (v0, p0) = w[0];
+        let (v1, p1) = w[1];
+        if v_bat_mv <= v1 {
+            return (p0 + (v_bat_mv - v0) * (p1 - p0) / (v1 - v0)) as u8;
+        }
+    }
+    100
 }
 
 #[embassy_executor::main]
@@ -168,6 +189,9 @@ async fn main(spawner: Spawner) {
 
     let mpsl_p =
         mpsl::Peripherals::new(p.RTC0, p.TIMER0, p.TEMP, p.PPI_CH19, p.PPI_CH30, p.PPI_CH31);
+    // NOTE: LFCLK stays on the internal RC. An XTAL attempt (2026-12-05)
+    // hung MPSL at startup on this board: the 32.768kHz crystal does not
+    // start here (likely not fitted on this module revision).
     let lfclk_cfg = mpsl::raw::mpsl_clock_lfclk_cfg_t {
         source: mpsl::raw::MPSL_CLOCK_LF_SRC_RC as u8,
         rc_ctiv: mpsl::raw::MPSL_RECOMMENDED_RC_CTIV as u8,

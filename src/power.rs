@@ -22,7 +22,7 @@ pub static LAST_ACTIVITY_SEC: AtomicU32 = AtomicU32::new(0);
 pub static PRESSED_KEY_COUNT: AtomicU8 = AtomicU8::new(0);
 pub static SLEEPING: AtomicBool = AtomicBool::new(false);
 pub static USB_CONFIGURED: AtomicBool = AtomicBool::new(false);
-pub static ACTIVITY_WATCH: Watch<ThreadModeRawMutex, u32, 2> = Watch::new();
+pub static ACTIVITY_WATCH: Watch<ThreadModeRawMutex, u32, 4> = Watch::new();
 
 #[inline]
 fn now_secs() -> u32 {
@@ -97,10 +97,6 @@ pub fn should_enter_deep_sleep() -> bool {
 
 pub fn deep_sleep_wait_secs() -> Option<u64> {
     if pressed_keys() > 0 {
-        return None;
-    }
-
-    if unified_policy::DEEP_SLEEP_REQUIRES_SLEEP_STATE && !is_sleeping() {
         return None;
     }
 

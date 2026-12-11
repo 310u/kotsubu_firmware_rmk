@@ -8,6 +8,10 @@ pub const PASSKEY_ENTRY_TIMEOUT_SECS: u32 = 120;
 
 pub const BATTERY_GOOD_THRESHOLD_PERCENT: u8 = 50;
 pub const BATTERY_CRITICAL_THRESHOLD_PERCENT: u8 = 20;
+/// Battery percent at which the critical state clears again. Entering
+/// critical uses BATTERY_CRITICAL_THRESHOLD_PERCENT; leaving it needs a
+/// few points of recovery so the LED does not flap around the threshold.
+pub const BATTERY_CRITICAL_CLEAR_PERCENT: u8 = 23;
 
 pub const LED_OFF: LedColor = (false, false, false);
 pub const LED_RED: LedColor = (true, false, false);

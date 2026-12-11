@@ -60,7 +60,7 @@ debug = true
 opt-level = 1
 overflow-checks = true
 lto = false
-panic = "unwind"
+panic = "abort"
 
 [profile.release]
 codegen-units = 1
