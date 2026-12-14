@@ -258,6 +258,7 @@ impl VialService<'_> {
             if rx.read_exact(&mut buf).await.is_err() {
                 return;
             }
+            normalize_ble_report(&mut buf);
             let mut report = ViaReport {
                 input_data: buf,
                 output_data: buf,
@@ -267,6 +268,13 @@ impl VialService<'_> {
                 return;
             }
         }
+    }
+}
+
+fn normalize_ble_report(buf: &mut [u8; 32]) {
+    if buf[0] == 0 && buf[1] != 0 {
+        buf.rotate_left(1);
+        buf[31] = 0;
     }
 }
 
@@ -322,6 +330,25 @@ mod tests {
             let mut report = macro_set_buffer_report(29);
             block_on(service.process_via_packet(&mut report));
             assert_eq!(report.input_data[0], 0xFF);
+        });
+    }
+
+    #[test]
+    fn shifted_get_protocol_version_is_normalized_and_answered() {
+        with_service(|service| {
+            let mut request = [0u8; 32];
+            request[1] = ViaCommand::GetProtocolVersion as u8;
+
+            normalize_ble_report(&mut request);
+            assert_eq!(request[0], ViaCommand::GetProtocolVersion as u8);
+            assert_eq!(request[31], 0);
+
+            let mut report = ViaReport {
+                input_data: request,
+                output_data: request,
+            };
+            block_on(service.process_via_packet(&mut report));
+            assert_eq!(BigEndian::read_u16(&report.input_data[1..3]), VIA_PROTOCOL_VERSION);
         });
     }
 
